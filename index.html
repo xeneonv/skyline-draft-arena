@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyline Draft Arena — draft, react, win</title>
+<meta name="description" content="A 90-second esports mini-game: draft a five-player roster under a salary cap, then win five reaction duels against an AI opponent.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2308122b'/%3E%3Cpath d='M7 21 L16 8 L25 21 L20 21 L16 15 L12 21 Z' fill='%2338bdf8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b1e42"/><path d="M7 21 L16 8 L25 21 L20 21 L16 15 L12 21 Z" fill="#38bdf8"/></svg>
+    <div>
+      <strong>SKYLINE DRAFT ARENA</strong>
+      <span>Draft &middot; React &middot; Win</span>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span id="best-badge" class="best-badge" hidden></span>
+    <button id="sound-btn" class="ghost-btn" type="button" aria-pressed="true">Sound: On</button>
+    <button id="help-btn" class="ghost-btn" type="button">How to play</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ MENU ============ -->
+  <section id="screen-menu" class="screen active">
+    <p class="eyebrow">A 90-second esports mini-game</p>
+    <h1>Build the roster.<br><span class="grad">Win the reaction duel.</span></h1>
+    <p class="lede">You have a salary cap of <strong>60</strong> and five slots. Draft smart — roles and shared
+      traits build synergy — then face an AI squad in five head-to-head rounds where
+      <em>your</em> reflexes decide how hard each player hits.</p>
+
+    <div class="menu-cards">
+      <div class="menu-card"><span class="step">01</span><h3>Draft</h3>
+        <p>Pick 5 of 12 fictional pros. Stars cost more; synergy is free power.</p></div>
+      <div class="menu-card"><span class="step">02</span><h3>React</h3>
+        <p>Wait for the signal, then smash the lit lane — keys <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd><kbd>G</kbd> or tap. Early = false start.</p></div>
+      <div class="menu-card"><span class="step">03</span><h3>Win</h3>
+        <p>Best total over 5 rounds takes the series. Earn an S grade with fast hands.</p></div>
+    </div>
+
+    <div class="difficulty" role="radiogroup" aria-label="Difficulty">
+      <button type="button" class="diff-btn" data-diff="rookie" role="radio" aria-checked="false">Rookie<small>Learn the lanes</small></button>
+      <button type="button" class="diff-btn selected" data-diff="pro" role="radio" aria-checked="true">Pro<small>The real match</small></button>
+      <button type="button" class="diff-btn" data-diff="legend" role="radio" aria-checked="false">Legend<small>Fake-outs, fast clock</small></button>
+    </div>
+
+    <button id="start-btn" class="primary-btn big" type="button">Enter the draft</button>
+    <p class="fineprint">No downloads, no account. Keyboard or touch. One match takes about 90 seconds.</p>
+  </section>
+
+  <!-- ============ DRAFT ============ -->
+  <section id="screen-draft" class="screen">
+    <div class="draft-head">
+      <div>
+        <p class="eyebrow">Phase 1 — Draft</p>
+        <h2>Pick your starting five</h2>
+      </div>
+      <div class="cap-box">
+        <div class="cap-row"><span>Salary cap</span><strong id="cap-text">0 / 60</strong></div>
+        <div class="cap-bar"><div id="cap-fill"></div></div>
+        <div class="cap-row small"><span>Team power</span><strong id="power-text">—</strong></div>
+        <div class="cap-row small"><span>Synergy bonus</span><strong id="synergy-text">+0.0</strong></div>
+      </div>
+    </div>
+
+    <div id="team-slots" class="team-slots" aria-label="Your drafted team"></div>
+    <p id="draft-msg" class="draft-msg" aria-live="polite">Select 5 players. Cover different roles and match traits for synergy.</p>
+    <div id="roster" class="roster"></div>
+
+    <div class="draft-actions">
+      <button id="auto-btn" class="ghost-btn" type="button">Auto-pick a legal five</button>
+      <button id="clear-btn" class="ghost-btn" type="button">Clear</button>
+      <button id="lock-btn" class="primary-btn" type="button" disabled>Lock in &amp; face the AI</button>
+    </div>
+  </section>
+
+  <!-- ============ ARENA ============ -->
+  <section id="screen-arena" class="screen">
+    <div class="scoreboard">
+      <div class="sb-team you"><span>YOU</span><strong id="sb-you">0</strong></div>
+      <div class="sb-mid">
+        <span id="sb-round">Round 1 / 5</span>
+        <div id="sb-pips" class="pips"></div>
+      </div>
+      <div class="sb-team enemy"><span>AI SQUAD</span><strong id="sb-enemy">0</strong></div>
+    </div>
+
+    <div class="matchup">
+      <div id="card-you" class="duel-card you"></div>
+      <div class="vs">VS</div>
+      <div id="card-enemy" class="duel-card enemy"></div>
+    </div>
+
+    <p id="arena-status" class="arena-status" aria-live="polite">Get ready…</p>
+
+    <div id="lanes" class="lanes" role="group" aria-label="Reaction lanes"></div>
+
+    <div class="round-bars">
+      <div class="bar-row"><span>You</span><div class="bar"><div id="bar-you" class="bar-fill you"></div></div><strong id="bar-you-val">—</strong></div>
+      <div class="bar-row"><span>AI</span><div class="bar"><div id="bar-enemy" class="bar-fill enemy"></div></div><strong id="bar-enemy-val">—</strong></div>
+    </div>
+    <p id="commentary" class="commentary" aria-live="polite"></p>
+    <button id="next-btn" class="primary-btn" type="button" hidden>Next round</button>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section id="screen-result" class="screen">
+    <p class="eyebrow">Series result</p>
+    <div class="result-hero">
+      <div id="grade-badge" class="grade-badge">S</div>
+      <div>
+        <h2 id="result-title">Victory</h2>
+        <p id="result-sub" class="lede"></p>
+      </div>
+    </div>
+    <div id="result-stats" class="result-stats"></div>
+    <div id="result-rounds" class="result-rounds"></div>
+    <div class="draft-actions">
+      <button id="copy-btn" class="ghost-btn" type="button">Copy result</button>
+      <button id="redraft-btn" class="ghost-btn" type="button">New draft</button>
+      <button id="rematch-btn" class="primary-btn" type="button">Rematch, same five</button>
+    </div>
+    <p id="copy-msg" class="fineprint" aria-live="polite"></p>
+  </section>
+</main>
+
+<footer>
+  <p>Skyline Draft Arena — a fan-made mini-game built for the Cloud9 × JetBrains “Sky’s The Limit” Hackathon 2026.
+     All players are fictional. Not affiliated with or endorsed by Cloud9 or JetBrains.</p>
+</footer>
+
+<dialog id="help-dialog">
+  <h3>How to play</h3>
+  <ol>
+    <li><strong>Draft:</strong> pick exactly 5 players for at most 60 salary points. Team power is the average of
+      Aim/Speed/IQ, plus synergy: +1.2 per extra role covered and +1.5 per trait shared by two or more players.</li>
+    <li><strong>Duels:</strong> each of your five faces one AI player. Wait for a lane to light up, then press its key
+      (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd>) or tap it as fast as you can.
+      Pressing before the signal is a false start and scores zero reaction.</li>
+    <li><strong>Scoring:</strong> your round score = 55% player power + 45% reaction quality + a synergy share.
+      Reaction quality is 100 at 180&nbsp;ms or faster and fades to near-zero by 850&nbsp;ms.</li>
+    <li><strong>Fake-outs:</strong> on Pro (round 4+) and Legend (round 3+), a dim decoy pulse appears before the
+      real signal. Do not bite.</li>
+    <li><strong>Grades:</strong> win big with an average reaction under 320&nbsp;ms for the S grade.</li>
+  </ol>
+  <button id="help-close" class="primary-btn" type="button">Got it</button>
+</dialog>
+
+<script src="game-logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

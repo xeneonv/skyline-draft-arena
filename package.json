@@ -1,0 +1,1 @@
+{"description":"A 90-second esports mini-game: draft a five-player roster under a salary cap, then win five reaction duels against an AI squad.","license":"MIT","name":"skyline-draft-arena","private":true,"scripts":{"check":"node --check app.js && node --check game-logic.js","start":"python3 -m http.server 8000","test":"node --test tests/game-logic.test.js"},"version":"1.0.0"}
